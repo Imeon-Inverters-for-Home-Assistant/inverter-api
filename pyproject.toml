@@ -7,7 +7,6 @@ authors = [
 ]
 dependencies = [
     "aiohttp>=3.9.5",
-    "async-timeout>=4.0.3",
 ]
 requires-python = ">=3.11"
 readme = "README.md"
