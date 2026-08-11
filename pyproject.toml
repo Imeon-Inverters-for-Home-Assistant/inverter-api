@@ -4,6 +4,8 @@ version = "0.4.1"
 description = "A standalone API to collect data from the Imeon Energy Inverters. Uses HTTP POST/GET."
 authors = [
     {name = "Rodrigue Lemaire", email = "developpement@imeon-energy.com"},
+    {name = "Théo David", email = "developpement@imeon-energy.com"},
+    {name = "Thibaud Hulin", email = "developpement@imeon-energy.com"}
 ]
 dependencies = [
     "aiohttp>=3.9.5",
