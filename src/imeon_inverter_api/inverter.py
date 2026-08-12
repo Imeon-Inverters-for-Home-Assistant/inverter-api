@@ -291,10 +291,21 @@ if __name__ == "__main__":
             else:
                 _LOGGER.debug(f"Login failed : status is {login_status}")
 
+    async def post_test_invalid_command():
+        async with ClientSession() as session:
+            i = Inverter(TEST_IP, session)
+            login_status = await i.login("user@local", "password")
+            if login_status:
+                result = await i.set_injection_power(200_000)  # value way greater than any imeon inverter rated power
+                _LOGGER.debug(result)
+                _LOGGER.debug(f"Successfully failed : {json.loads(result).get('injection_power') == 'failed'}")
+            else:
+                _LOGGER.debug(f"Login failed : status is {login_status}")
+
     async def print_doc() -> None:
         import pydoc
 
         strhelp = pydoc.render_doc(Inverter, "Help on %s")
         print(strhelp)
 
-    asyncio.run(post_test())
+    asyncio.run(post_test_invalid_command())
