@@ -49,8 +49,8 @@ class Client:
 
     def __init__(self, ip: str, session: aiohttp.ClientSession):
         self._IP: str = ip
-        self.__session: session | None = None
-        self._queue: asyncio.Queue = asyncio.Queue(
+        self.__session: aiohttp.ClientSession | None = session
+        self._queue: asyncio.Queue[float] = asyncio.Queue(
             self.BOTTLENECK_SIZE
         )  # used like a semaphore
 
@@ -59,7 +59,7 @@ class Client:
         try:
             loop = asyncio.get_event_loop()
             if loop.is_running():
-                loop.create_task(self.close_session())
+                _ = loop.create_task(self.close_session())
             else:
                 loop.run_until_complete(self.close_session())
         except RuntimeError:
@@ -110,9 +110,14 @@ class Client:
     def get_session_cookies(self) -> Dict[Any, None]:
         """Get the authentication cookies for this session."""
         cookies = {}
-        for cookie in self.__session.cookie_jar:
-            cookies[cookie.key] = cookie.value
+        if self.__session:
+            for cookie in self.__session.cookie_jar:
+                cookies[cookie.key] = cookie.value
         return cookies
+
+    def get_ip(self) -> str:
+        """Get the ip address used for this session."""
+        return self._IP
 
     # ============== #
     # HELPER METHODS #
@@ -380,7 +385,7 @@ class Client:
     @timed
     async def get_data_smartload(
         self, timeout: int = TIMEOUT
-    ) -> Dict[str, float] | None:
+    ) -> dict[str, float] | None:
         """Gather relay and state data from IMEON API using GET HTTP protocol."""
         url = self._IP
 
@@ -442,51 +447,70 @@ if __name__ == "__main__":
     import asyncio
 
     _LOGGER.debug("Start of tests\n")
+    TEST_IP = "192.168.200.156"
 
     async def login_test() -> None:
-        c = Client("192.168.200.184")
+        async with aiohttp.ClientSession() as session:
+            c = Client(TEST_IP, session)
 
-        response = await c.login("installer@local", "Installer_P4SS")
+            response = await c.login("installer@local", "Installer_P4SS")
 
-        _LOGGER.debug(response)
+            _LOGGER.debug(response)
 
-    async def get_test() -> dict:
-        c = Client("192.168.200.184")
-
-        await c.login("user@local", "password")
-
+    async def get_test() -> list[dict[str,float]]:
         data = []
-        data.append(await c.get_data_onetime())
-        data.append(await c.get_data_timed("quarter"))
-        data.append(await c.get_data_manager())
-        data.append(await c.get_data_monitoring("minute"))
-        data.append(await c.get_data_monitoring())
+        async with aiohttp.ClientSession() as session:
+            c = Client(TEST_IP, session)
 
-        for datum in data:
-            d = dumps(datum, indent=2, sort_keys=True)
-            _LOGGER.debug(d)
+            login_status = await c.login("user@local", "password")
+
+            if login_status and login_status.get('accessGranted') is True:
+                data.append(await c.get_data_onetime())
+                data.append(await c.get_data_timed("quarter"))
+                data.append(await c.get_data_manager())
+                data.append(await c.get_data_monitoring("minute"))
+                data.append(await c.get_data_monitoring())
+
+                for datum in data:
+                    d = dumps(datum, indent=2, sort_keys=True)
+                    _LOGGER.debug(d)
+            else:
+                _LOGGER.debug(f"Login failed : status is {login_status}")
+
+        return data
 
     async def post_test() -> None:
-        c = Client("192.168.200.184")
+        async with aiohttp.ClientSession() as session:
+            c = Client(TEST_IP, session)
 
-        await c.login("installer@local", "Installer_P4SS")
-
-        response = await c.set_from_dict({"relay_active": False})
-        _LOGGER.debug(response)
+            login_status = await c.login("installer@local", "Installer_P4SS")
+            if login_status and login_status.get('accessGranted') is True:
+                response = await c.set_from_dict({"relay_active": False})
+                _LOGGER.debug(response)
+            else:
+                _LOGGER.debug(f"Login failed : status is {login_status}")
 
     async def context_test() -> None:
-        with Client("192.168.200.184") as c:
-            await c.login("installer@local", "Installer_P4SS")
+        async with aiohttp.ClientSession() as session:
+            with Client(TEST_IP, session) as c:
+                login_status = await c.login("installer@local", "Installer_P4SS")
+                _LOGGER.debug(f"Login status is {login_status}")
 
     async def async_context_test() -> None:
-        async with Client("192.168.200.184") as c:
-            await c.login("installer@local", "Installer_P4SS")
+        async with aiohttp.ClientSession() as session:
+            async with Client(TEST_IP, session) as c:
+                login_status = await c.login("installer@local", "Installer_P4SS")
+                _LOGGER.debug(f"Login status is {login_status}")
 
     async def smartload_test() -> None:
-        with Client("192.168.200.184") as c:
-            await c.login("user@local", "password")
-            smtld = await c.get_data_smartload()
-            _LOGGER.debug(smtld)
+        async with aiohttp.ClientSession() as session:
+            with Client(TEST_IP, session) as c:
+                login_status = await c.login("user@local", "password")
+                if login_status and login_status.get('accessGranted') is True:
+                    smtld = await c.get_data_smartload()
+                    _LOGGER.debug(smtld)
+                else:
+                    _LOGGER.debug(f"Login failed : status is {login_status}")
 
     async def print_doc() -> None:
         import pydoc
@@ -494,5 +518,6 @@ if __name__ == "__main__":
         strhelp = pydoc.render_doc(Client, "Help on %s")
         print(strhelp)
 
-    asyncio.run(get_test())
+    _ = asyncio.run(get_test())
+    _ = asyncio.run(post_test())
     _LOGGER.debug("End of tests")

@@ -78,6 +78,8 @@ class Inverter:
             except Exception as e:
                 self.__auth_valid = False
                 raise Exception(e) from e
+        else:
+            return self.__auth_valid
 
     async def update(self) -> None:
         """Request a data update from the Client. Replaces older data, but doesn't affect "one-time" data."""
@@ -135,7 +137,7 @@ class Inverter:
 
     def get_address(self) -> str | None:
         """Returns client IP."""
-        return self._client._IP
+        return self._client.get_ip()
 
     async def get_serial(self) -> str:
         """Returns inverter serial."""
@@ -211,7 +213,7 @@ class Inverter:
         """Change the inverter mode to the given input."""
         return await self._client.set_from_dict(inputs={"inverter_mode": mode})
 
-    async def set_mppt(self, range: Tuple[int, int]) -> bool | None:
+    async def set_mppt(self, range: tuple[int, int]) -> bool | None:
         """Change the maximum power point tracking range to the given input."""
         return await self._client.set_from_dict(inputs={"mppt": range})
 
@@ -257,24 +259,37 @@ class Inverter:
 if __name__ == "__main__":
     import asyncio
     import json
+    TEST_IP = "192.168.200.156"
 
     async def init_test():
-        i = Inverter("192.168.200.184")
-        await i.login("user@local", "password")
-        await i.init()
-        _LOGGER.debug(json.dumps(i.storage, indent=2, sort_keys=True))
+        async with ClientSession() as session:
+            i = Inverter(TEST_IP, session)
+            login_status = await i.login("user@local", "password")
+            if login_status:
+                await i.init()
+                _LOGGER.debug(json.dumps(i.storage, indent=2, sort_keys=True))
+            else:
+                _LOGGER.debug(f"Login failed : status is {login_status}")
 
     async def update_test():
-        i = Inverter("192.168.200.184")
-        await i.login("user@local", "password")
-        await i.update()
-        _LOGGER.debug(json.dumps(i.storage, indent=2, sort_keys=True))
+        async with ClientSession() as session:
+            i = Inverter(TEST_IP, session)
+            login_status = await i.login("user@local", "password")
+            if login_status:
+                await i.update()
+                _LOGGER.debug(json.dumps(i.storage, indent=2, sort_keys=True))
+            else:
+                _LOGGER.debug(f"Login failed : status is {login_status}")
 
     async def post_test():
-        i = Inverter("192.168.200.184")
-        await i.login("user@local", "password")
-        result = await i.set_inverter_mode("bup")
-        _LOGGER.debug(result)
+        async with ClientSession() as session:
+            i = Inverter(TEST_IP, session)
+            login_status = await i.login("user@local", "password")
+            if login_status:
+                result = await i.set_feed_in(False)
+                _LOGGER.debug(result)
+            else:
+                _LOGGER.debug(f"Login failed : status is {login_status}")
 
     async def print_doc() -> None:
         import pydoc
@@ -282,4 +297,4 @@ if __name__ == "__main__":
         strhelp = pydoc.render_doc(Inverter, "Help on %s")
         print(strhelp)
 
-    asyncio.run(init_test())
+    asyncio.run(post_test())
