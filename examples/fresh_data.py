@@ -6,7 +6,7 @@ import json
 # Test inverter
 async def _test():
     async with aiohttp.ClientSession() as session:
-        i = Inverter("192.168.200.110", session)
+        i = Inverter("192.168.200.195", session)
         login_status = await i.login("user@local", "password")
         if login_status:
             await i.update()

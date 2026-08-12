@@ -298,7 +298,7 @@ class Client:
 
     @timed
     async def get_data_timed(
-        self, time: str = "minute", timeout: int = TIMEOUT
+        self, period: str = "minute", timeout: int = TIMEOUT
     ) -> Dict[str, float] | None:
         """
         Gather minute data from IMEON API using GET HTTP protocol.
@@ -307,29 +307,32 @@ class Client:
                   get_data_instant() if you're interested in collecting
                   a lot of data at once.
         """
-        assert time in ("minute", "quarter"), "Valid times are: 'minute', 'quarter'"
+        assert period in ("minute", "quarter", "hour"), "Valid times period are: 'minute', 'quarter', 'hour'"
         url = self._IP
 
         urls = {
             "battery": "http://" + url + "/api/battery",
-            "grid": "http://" + url + "/api/grid?threephase=true",
+            "grid": "http://" + url + "/api/grid",
             "pv": "http://" + url + "/api/pv",
             "input": "http://" + url + "/api/input",
-            "output": "http://" + url + "/api/output?threephase=true",
+            "output": "http://" + url + "/api/output",
             "meter": "http://" + url + "/api/em",
             "temp": "http://" + url + "/api/temp",
             "timeline": "http://" + url + "/api/timeline",
             "energy": "http://" + url + "/api/energy",
             "forecast": "http://" + url + "/api/forecast",
         }
-        suffix = "?time={}".format(time)
+        suffix = f"?time={period}"
         data = ""
 
         json = {}
 
         # Loop through the URLs
         for key, url in urls.items():
-            url = url + suffix
+            url += suffix
+            # parameter for threephases inverter
+            if key in ("grid", "output"):
+                url += "&threephase=true"
 
             @self.build_request(method="GET", url=url, data=data, timeout=timeout)
             async def _request():
@@ -342,7 +345,7 @@ class Client:
 
     @timed
     async def get_data_monitoring(
-        self, time="hour", timeout: int = TIMEOUT
+        self, period="hour", timeout: int = TIMEOUT
     ) -> Dict[str, float] | None:
         """
         Gather monitoring data from IMEON API using GET HTTP protocol.
@@ -354,7 +357,7 @@ class Client:
         url = self._IP
 
         # Build request payload
-        url = "http://" + url + "/api/monitor?time={}".format(time)
+        url = "http://" + url + f"/api/monitor?time={period}"
         data = ""
 
         @self.build_request(method="GET", url=url, data=data, timeout=timeout)

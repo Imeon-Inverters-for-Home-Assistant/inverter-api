@@ -13,7 +13,7 @@ async def dataset_test() -> dict:
         # Check authentification status
         if login_status and login_status.get('accessGranted') is True:
             # Fetch hourly data from the inverter
-            data = await cli.get_data_timed('quarter')
+            data = await cli.get_data_timed('hour')
             # Format the dict and print it
             print(json.dumps(data, indent=2, sort_keys=True))
         else:
