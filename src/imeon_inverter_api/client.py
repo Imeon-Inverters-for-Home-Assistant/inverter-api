@@ -409,7 +409,7 @@ class Client:
     @timed
     async def set_from_dict(
         self, inputs: dict, perform_save: bool = False, timeout: int = TIMEOUT_POST
-    ) -> bool | None:
+    ) -> dict[str, str] | None:
         """
         Send data changes to IMEON API using HTTP POST.
 

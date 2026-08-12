@@ -1,12 +1,31 @@
-from typing import Literal, Tuple
+from typing import Literal, Tuple, Callable
 from typing_extensions import Annotated
 from aiohttp import ClientError, ClientSession
+import json
 
 if __name__ == "__main__":
     from client import Client, _LOGGER
 else:
     from imeon_inverter_api.client import Client, _LOGGER
 
+def setting_fn_json_to_bool(name: str) -> Callable:
+    """Translates a list of JSON results from a setting function to a bool."""
+
+    def wrap(fn):
+        async def setting_fn_wrapper(*args, **kwargs) -> ...:
+            result = await fn(*args, **kwargs)
+
+            status = json.loads(result).get(name)
+
+            if status == 'successful':
+                return True
+            elif status == 'failed':
+                return False
+            else:
+                raise Exception(f"Unexpected status received from {name} setting")
+        return setting_fn_wrapper
+
+    return wrap
 
 class Inverter:
     """
@@ -207,46 +226,56 @@ class Inverter:
     def storage(self):
         return self._storage
 
+    @setting_fn_json_to_bool(name='inverter_mode')
     async def set_inverter_mode(
         self, mode: Literal["smg", "bup", "ong", "ofg"] = "smg"
     ) -> bool | None:
         """Change the inverter mode to the given input."""
         return await self._client.set_from_dict(inputs={"inverter_mode": mode})
 
+    @setting_fn_json_to_bool(name='mppt')
     async def set_mppt(self, range: tuple[int, int]) -> bool | None:
         """Change the maximum power point tracking range to the given input."""
         return await self._client.set_from_dict(inputs={"mppt": range})
 
+    @setting_fn_json_to_bool(name='injection_power')
     async def set_injection_power(self, value: Annotated[int, "0 <= x"]) -> bool | None:
         """Change the injection power limit to the given input."""
         return await self._client.set_from_dict(inputs={"injection_power": value})
 
+    @setting_fn_json_to_bool(name='lcd_time')
     async def set_lcd_time(self, time: Annotated[int, "0 <= x <= 20"]) -> bool | None:
         """Change the LCD screen sleep time to the given input."""
         return await self._client.set_from_dict(inputs={"lcd_time": time})
 
+    @setting_fn_json_to_bool(name='date')
     async def set_date(
         self, date: Annotated[str, "Format: yyyy/mm/ddhh:mm"]
     ) -> bool | None:
         """Change the inverter date to the given input."""
         return await self._client.set_from_dict(inputs={"date": date})
 
+    @setting_fn_json_to_bool(name='feed_in')
     async def set_feed_in(self, value: bool) -> bool | None:
         """Activate/deactivate grid power injection."""
         return await self._client.set_from_dict(inputs={"feed_in": value})
 
+    @setting_fn_json_to_bool(name='night_discharge')
     async def set_night_discharge(self, value: bool) -> bool | None:
         """Activate/deactivate nightly discharge for the battery."""
         return await self._client.set_from_dict(inputs={"night_discharge": value})
 
+    @setting_fn_json_to_bool(name='grid_charge')
     async def set_grid_charge(self, value: bool) -> bool | None:
         """Activate/deactivate grid charge for the battery."""
         return await self._client.set_from_dict(inputs={"grid_charge": value})
 
+    @setting_fn_json_to_bool(name='relay')
     async def set_relay(self, value: bool) -> bool | None:
         """Activate/deactivate the relay."""
         return await self._client.set_from_dict(inputs={"relay_active": value})
 
+    @setting_fn_json_to_bool(name='ac_output')
     async def set_ac_output(self, value: bool) -> bool | None:
         """Activate/deactivate AC output."""
         return await self._client.set_from_dict(inputs={"ac_output_active": value})
@@ -258,7 +287,7 @@ class Inverter:
 
 if __name__ == "__main__":
     import asyncio
-    import json
+
     TEST_IP = "192.168.200.156"
 
     async def init_test():
@@ -287,7 +316,7 @@ if __name__ == "__main__":
             login_status = await i.login("user@local", "password")
             if login_status:
                 result = await i.set_feed_in(False)
-                _LOGGER.debug(result)
+                _LOGGER.debug(f"Success ? {result}")
             else:
                 _LOGGER.debug(f"Login failed : status is {login_status}")
 
@@ -297,8 +326,7 @@ if __name__ == "__main__":
             login_status = await i.login("user@local", "password")
             if login_status:
                 result = await i.set_injection_power(200_000)  # value way greater than any imeon inverter rated power
-                _LOGGER.debug(result)
-                _LOGGER.debug(f"Successfully failed : {json.loads(result).get('injection_power') == 'failed'}")
+                _LOGGER.debug(f"Successfully failed : {result is False}")
             else:
                 _LOGGER.debug(f"Login failed : status is {login_status}")
 
@@ -308,4 +336,4 @@ if __name__ == "__main__":
         strhelp = pydoc.render_doc(Inverter, "Help on %s")
         print(strhelp)
 
-    asyncio.run(post_test_invalid_command())
+    asyncio.run(init_test())
