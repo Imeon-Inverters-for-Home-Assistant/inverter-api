@@ -6,3 +6,9 @@ __pycache__/
 
 # ignore linter configuration from pyright
 pyrightconfig.json
+
+# ignore local virtual environment
+venv/
+
+# pypi built package
+dist/
