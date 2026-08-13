@@ -24,7 +24,7 @@ Issues = "https://github.com/Imeon-Inverters-for-Home-Assistant/inverter-api/iss
 Documentation = "https://github.com/Imeon-Inverters-for-Home-Assistant/inverter-api/wiki"
 
 [build-system]
-requires = ["pdm-pep517>=1.0.0"]
-build-backend = "pdm.pep517.api"
+requires = ["pdm-backend"]
+build-backend = "pdm.backend"
 
 [tool.pdm]
