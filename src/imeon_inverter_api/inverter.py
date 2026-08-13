@@ -48,7 +48,7 @@ class Inverter:
                     "inverter": {},
                     "timeline": {},
                     "smartload": {},
-                    "energy": {}
+                    "energy": {},
                     "forecast": {}
                 }
             ```
@@ -107,8 +107,8 @@ class Inverter:
 
         try:
             data_timed = await client.get_data_timed()
-            data_monitoring = await client.get_data_monitoring(time="hour")
-            data_monitoring_minute = await client.get_data_monitoring(time="minute")
+            data_monitoring = await client.get_data_monitoring(period="hour")
+            data_monitoring_minute = await client.get_data_monitoring(period="minute")
             data_manager = await client.get_data_manager()
             data_smartload = await client.get_data_smartload()
         except TimeoutError as e:
